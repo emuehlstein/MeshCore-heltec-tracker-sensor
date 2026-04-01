@@ -6,7 +6,7 @@
 #define TELEM_WIRE &Wire  // Use default I2C bus for Environment Sensors
 #endif
 
-#ifdef ENV_INCLUDE_BME680
+#if ENV_INCLUDE_BME680
 #ifndef TELEM_BME680_ADDRESS
 #define TELEM_BME680_ADDRESS 0x76
 #endif
@@ -15,7 +15,7 @@
 static Adafruit_BME680 BME680;
 #endif
 
-#ifdef ENV_INCLUDE_BMP085
+#if ENV_INCLUDE_BMP085
 #define TELEM_BMP085_SEALEVELPRESSURE_HPA (1013.25)
 #include <Adafruit_BMP085.h>
 static Adafruit_BMP085 BMP085;
@@ -54,6 +54,14 @@ static Adafruit_SHTC3 SHTC3;
 #define TELEM_SHT4X_ADDRESS 0x44  //0x44 - 0x46
 #include <SensirionI2cSht4x.h>
 static SensirionI2cSht4x SHT4X;
+#endif
+
+#if ENV_INCLUDE_SHT31
+#ifndef TELEM_SHT31_ADDRESS
+#define TELEM_SHT31_ADDRESS 0x44  // 0x44 or 0x45
+#endif
+#include <Adafruit_SHT31.h>
+static Adafruit_SHT31 SHT31(TELEM_WIRE);
 #endif
 
 #if ENV_INCLUDE_LPS22HB
@@ -243,6 +251,16 @@ bool EnvironmentSensorManager::begin() {
   }
   #endif
 
+  #if ENV_INCLUDE_SHT31
+  if (SHT31.begin(TELEM_SHT31_ADDRESS)) {
+    MESH_DEBUG_PRINTLN("Found SHT31 at address: %02X", TELEM_SHT31_ADDRESS);
+    SHT31_initialized = true;
+  } else {
+    SHT31_initialized = false;
+    MESH_DEBUG_PRINTLN("SHT31 was not found at I2C address %02X", TELEM_SHT31_ADDRESS);
+  }
+  #endif
+
   #if ENV_INCLUDE_LPS22HB
   if (LPS22HB.begin()) {
     MESH_DEBUG_PRINTLN("Found sensor: LPS22HB");
@@ -402,6 +420,17 @@ bool EnvironmentSensorManager::querySensors(uint8_t requester_permissions, Cayen
       if (sht4x_error == 0) {
         telemetry.addTemperature(TELEM_CHANNEL_SELF, sht4x_temperature);
         telemetry.addRelativeHumidity(TELEM_CHANNEL_SELF, sht4x_humidity);
+      }
+    }
+    #endif
+
+    #if ENV_INCLUDE_SHT31
+    if (SHT31_initialized) {
+      float sht31_temperature = SHT31.readTemperature();
+      float sht31_humidity = SHT31.readHumidity();
+      if (!isnan(sht31_temperature) && !isnan(sht31_humidity)) {
+        telemetry.addTemperature(TELEM_CHANNEL_SELF, sht31_temperature);
+        telemetry.addRelativeHumidity(TELEM_CHANNEL_SELF, sht31_humidity);
       }
     }
     #endif
